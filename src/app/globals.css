@@ -17,9 +17,6 @@ body { margin: 0; background: var(--cream); color: var(--navy); font: 400 1.125r
 html[lang="ur"] body { font-family: "Noto Nastaliq Urdu", var(--font); line-height: 2.1; }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 
-.shell { max-width: 30rem; margin-inline: auto; padding: 1rem 1.25rem 3rem; }
-.top { display: flex; justify-content: space-between; align-items: center; padding-block: .5rem 1.5rem; }
-.brand { font-weight: 700; font-size: 1.25rem; color: var(--blue); text-decoration: none; }
 .lang { background: var(--blue-tint); color: var(--navy); border: 1px solid var(--blue-soft); border-radius: 999px; padding: .35rem .9rem; font: inherit; font-size: 1rem; cursor: pointer; }
 
 h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 .75rem; }
@@ -62,3 +59,40 @@ html[lang="ur"] .field input.name { direction: rtl; }
 .ticket hr { border: 0; border-top: 2px dashed var(--blue-soft); margin: 1.1rem 0; }
 .ticket .mask { font-size: 1.25rem; letter-spacing: .08em; direction: ltr; unicode-bidi: isolate; margin: .15rem 0 0; }
 .ok { color: var(--ok); font-weight: 700; }
+
+/* Auth layout: photo, blue tint, card */
+.auth { position: relative; isolation: isolate; min-height: 100dvh; display: flex; flex-direction: column; padding: 1rem 1.25rem 2rem; }
+.auth-photo { position: fixed; inset: 0; z-index: -2; background: #1B3A57 url("/login_back.jpg") 50% 30% / cover no-repeat; }
+.auth-tint { position: fixed; inset: 0; z-index: -1; background: linear-gradient(160deg, rgba(27, 58, 87, .85), rgba(43, 108, 176, .62)); }
+.auth-top { display: flex; justify-content: space-between; align-items: center; width: 100%; max-width: 70rem; margin-inline: auto; padding-block: .25rem 1rem; }
+.brand { font-weight: 700; font-size: 1.5rem; color: #fff; text-decoration: none; }
+.auth .lang { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .55); color: #fff; }
+.auth-body { flex: 1; display: grid; gap: 1.25rem; align-content: center; width: 100%; max-width: 70rem; margin-inline: auto; }
+.auth-hero { color: #fff; max-width: 28rem; margin-inline: auto; width: 100%; }
+.auth-hero h1 { font-size: 2rem; }
+.auth-hero p { margin: 0; font-size: 1.125rem; opacity: .95; }
+.card { width: 100%; max-width: 28rem; margin-inline: auto; background: var(--card); border-radius: 24px; padding: 1.5rem; box-shadow: 0 20px 50px rgba(10, 30, 55, .4); }
+.card-title { font-size: 1.75rem; line-height: 1.25; margin: 0 0 .5rem; }
+.divider { display: flex; align-items: center; gap: .75rem; color: var(--slate); font-size: 1rem; margin: 1.25rem 0 .75rem; }
+.divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid var(--blue-soft); }
+.alt { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.alt .btn { font-size: 1rem; padding-inline: .5rem; }
+.alt small { font-weight: 400; color: var(--slate); }
+.fine { color: var(--slate); font-size: 1rem; margin: 1.25rem 0 0; }
+@media (min-width: 900px) {
+  .auth-body { grid-template-columns: 1fr minmax(24rem, 28rem); align-items: center; gap: 4rem; }
+  .auth-hero { margin-inline: 0; max-width: 32rem; }
+  .auth-hero h1 { font-size: 3.25rem; }
+  .auth-hero p { font-size: 1.35rem; }
+  .card { grid-column: 2; margin-inline: 0; padding: 2rem; }
+}
+
+/* Demo guide */
+.auth-body.wide { grid-template-columns: 1fr; }
+.card.wide { max-width: 46rem; grid-column: 1; margin-inline: auto; }
+.demo-row { display: grid; grid-template-columns: 5rem 1fr auto; align-items: center; gap: .5rem; padding-block: .25rem; border-bottom: 1px solid var(--blue-tint); }
+.demo-row code { font: 700 1.1rem ui-monospace, Menlo, Consolas, monospace; direction: ltr; text-align: start; }
+.flow { list-style: none; padding: 0; margin: 0; }
+.flow li { padding-block: .35rem; border-bottom: 1px solid var(--blue-tint); }
+.flow .check { margin: .25rem 0; }
+.flow .hint { margin: 0; font-size: 1rem; }

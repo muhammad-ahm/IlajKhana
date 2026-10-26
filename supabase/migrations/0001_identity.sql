@@ -1,7 +1,7 @@
 -- Sprint 1: unique patient identity.
 create table public.profiles (
   id             uuid primary key references auth.users(id) on delete cascade,
-  ilajkhana_id   text not null unique check (ilajkhana_id ~ '^(?:IK|MT)-[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$'),
+  meditrail_id   text not null unique check (meditrail_id ~ '^IK-[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$'),
   phone          text not null unique check (phone ~ '^\+923\d{9}$'),
   cnic_hmac      text not null unique,   -- keyed hash, duplicate detection only
   cnic_encrypted text not null,          -- AES-256-GCM, never readable from the client
@@ -12,7 +12,7 @@ create table public.profiles (
 
 alter table public.profiles enable row level security;
 revoke all on public.profiles from anon, authenticated;
-grant select (id, ilajkhana_id, phone, cnic_mask, full_name, created_at) on public.profiles to authenticated;
+grant select (id, meditrail_id, phone, cnic_mask, full_name, created_at) on public.profiles to authenticated;
 create policy "read own profile" on public.profiles for select to authenticated using (id = auth.uid());
 -- No insert, update or delete policies: writes go through the server with the service role only.
 

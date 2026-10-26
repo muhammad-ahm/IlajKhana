@@ -1,5 +1,5 @@
 "use server";
-import { cnicHmac, encryptCnic, maskCnic, newIlajkhanaId } from "@/lib/crypto";
+import { cnicHmac, encryptCnic, maskCnic, newMeditrailId } from "@/lib/crypto";
 import { getOtpProvider } from "@/lib/otp";
 import { readToken, signToken, withMinDelay } from "@/lib/security";
 import { cnicSchema, nameSchema, otpSchema, phoneSchema } from "@/lib/validation";
@@ -29,7 +29,7 @@ export async function verifyOtp(rawPhone: string, rawCode: string): Promise<{ ok
 }
 
 export async function createIdentity(input: { token: string; cnic: string; fullName: string }):
-  Promise<{ ok: true; ilajkhanaId: string; meditrailId: string; cnicMask: string } | Fail> {
+  Promise<{ ok: true; meditrailId: string; cnicMask: string } | Fail> {
   return withMinDelay(400, async () => {
     const t = readToken(input.token);
     if (!t) return { ok: false, error: "invalid_otp" };
@@ -40,9 +40,9 @@ export async function createIdentity(input: { token: string; cnic: string; fullN
 
     const hmac = cnicHmac(c.data);
     if (store.cnic.has(hmac) || store.phone.has(t.phone)) return { ok: false, error: "signup_failed" }; // generic on purpose
-    const record = { phone: t.phone, cnic_hmac: hmac, cnic_encrypted: encryptCnic(c.data), cnic_mask: maskCnic(c.data), full_name: n.data, ilajkhana_id: newIlajkhanaId() };
+    const record = { phone: t.phone, cnic_hmac: hmac, cnic_encrypted: encryptCnic(c.data), cnic_mask: maskCnic(c.data), full_name: n.data, meditrail_id: newMeditrailId() };
     store.cnic.add(hmac);
     store.phone.add(t.phone);
-    return { ok: true, ilajkhanaId: record.ilajkhana_id, meditrailId: record.ilajkhana_id, cnicMask: record.cnic_mask };
+    return { ok: true, meditrailId: record.meditrail_id, cnicMask: record.cnic_mask };
   });
 }

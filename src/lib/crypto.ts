@@ -27,20 +27,16 @@ export const maskCnic = (cnic: string) => `*****-*******-${cnic[12]}`;
 const A = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const check = (body: string) => A[[...body].reduce((s, ch, i) => s + (i + 1) * A.indexOf(ch), 0) % A.length];
 
-export function newIlajkhanaId(): string {
+export function newMeditrailId(): string {
   let body = "";
   for (let i = 0; i < 7; i++) body += A[randomInt(A.length)];
   const full = body + check(body);
   return `IK-${full.slice(0, 4)}-${full.slice(4)}`;
 }
 
-export function isValidIlajkhanaId(id: string): boolean {
-  const m = /^(?:IK|MT)-([A-HJKMNP-Z2-9]{4})-([A-HJKMNP-Z2-9]{4})$/.exec(id);
+export function isValidMeditrailId(id: string): boolean {
+  const m = /^IK-([A-HJKMNP-Z2-9]{4})-([A-HJKMNP-Z2-9]{4})$/.exec(id);
   if (!m) return false;
   const full = m[1] + m[2];
   return check(full.slice(0, 7)) === full[7];
 }
-
-// Aliases for backwards compatibility
-export const newMeditrailId = newIlajkhanaId;
-export const isValidMeditrailId = isValidIlajkhanaId;

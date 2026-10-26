@@ -4,7 +4,7 @@ import { I18nProvider } from "@/lib/i18n";
 import "./globals.css";
 
 export const metadata: Metadata = { title: "IlajKhana", description: "Your health records, owned by you." };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#FFFAF5" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#1B3A57" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
