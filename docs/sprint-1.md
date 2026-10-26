@@ -1,6 +1,6 @@
 # Sprint 1: Unique Patient Identity
 
-Goal: a person can sign up with a verified phone and a unique, protected CNIC, and receive an IlajKhana ID.
+Goal: a person can sign up with a verified phone and a unique, protected CNIC, and receive a IlajKhana ID.
 Known limit: the CNIC is checked for format and uniqueness, not verified against NADRA (paid access, later upgrade).
 
 | ID | Story | Acceptance criteria | Status |
