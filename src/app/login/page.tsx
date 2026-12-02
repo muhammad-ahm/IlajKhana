@@ -1,13 +1,15 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import Shell from "@/components/Shell";
+import { errorKey } from "@/lib/client-error";
 import { useI18n } from "@/lib/i18n";
-import { requestOtp, verifyOtp } from "../actions";
+import { loginWithCode, requestOtp } from "../actions";
 
-// UI only. Story S1-5 replaces the final step with a real Supabase session.
 export default function Login() {
   const { t } = useI18n();
+  const router = useRouter();
   const [step, setStep] = useState<"phone" | "otp" | "done">("phone");
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
@@ -21,9 +23,9 @@ export default function Login() {
     return () => clearTimeout(id);
   }, [cooldown]);
 
-  const run = (fn: () => Promise<void>) => { setError(""); start(async () => { try { await fn(); } catch { setError("network"); } }); };
+  const run = (fn: () => Promise<void>) => { setError(""); start(async () => { try { await fn(); } catch (e) { setError(errorKey(e)); } }); };
   const send = () => run(async () => { const r = await requestOtp(phone); if (!r.ok) return setError(r.error); setCooldown(60); setOtp(""); setStep("otp"); });
-  const verify = () => run(async () => { const r = await verifyOtp(phone, otp); if (!r.ok) return setError(r.error); setStep("done"); });
+  const verify = () => run(async () => { const r = await loginWithCode(phone, otp); if (!r.ok) return setError(r.error); router.push("/visits"); });
   const Err = () => (error ? <p className="error" role="alert">{t(`e_${error}` as "e_network")}</p> : null);
 
   return (

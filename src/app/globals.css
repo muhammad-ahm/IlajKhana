@@ -96,3 +96,42 @@ html[lang="ur"] .field input.name { direction: rtl; }
 .flow li { padding-block: .35rem; border-bottom: 1px solid var(--blue-tint); }
 .flow .check { margin: .25rem 0; }
 .flow .hint { margin: 0; font-size: 1rem; }
+
+.ticket .val { font-size: 1.25rem; margin: .15rem 0 .9rem; }
+.ticket .mask { margin-bottom: .9rem; }
+
+/* Brand logo in a round badge: bottom-left corner on large screens, centred under the card on phones. */
+.logo-badge { display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 50%; background: #fff; border: 2px solid var(--blue-soft); box-shadow: 0 6px 18px rgba(10, 30, 55, .3); align-self: center; margin-top: 1.5rem; }
+.logo-badge img { width: 2.3rem; height: 2.3rem; }
+@media (min-width: 900px) { .logo-badge { position: fixed; left: 1.25rem; bottom: 1.25rem; margin: 0; z-index: 10; } }
+
+/* Signed-in app layout */
+.app { min-height: 100dvh; background: var(--cream); }
+.app-top { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .7rem 1.25rem; background: var(--card); border-bottom: 1px solid var(--blue-soft); }
+.app-brand { display: flex; align-items: center; gap: .5rem; margin-inline-end: auto; font-weight: 700; font-size: 1.25rem; color: var(--blue); text-decoration: none; }
+.app-brand img { width: 2rem; height: 2rem; }
+.app-nav { display: flex; gap: 1.1rem; }
+.app-nav a { color: var(--navy); font-weight: 700; text-decoration: none; padding-block: .2rem; border-bottom: 3px solid transparent; }
+.app-nav a[aria-current="page"] { color: var(--blue); border-color: var(--blue); }
+@media (max-width: 599px) { .app-nav { order: 3; width: 100%; } }
+.app-main { max-width: 40rem; margin-inline: auto; padding: 1.25rem 1.25rem 3rem; }
+.app-main .ticket { background: var(--blue-tint); }
+.empty { margin-top: 1.5rem; }
+.visit-list { list-style: none; padding: 0; margin: 1.25rem 0 0; display: grid; gap: .75rem; }
+.visit-item { display: grid; grid-template-columns: 4rem 1fr; gap: .9rem; align-items: center; padding: .75rem; background: var(--card); border: 1px solid var(--blue-soft); border-radius: 16px; color: inherit; text-decoration: none; }
+.visit-thumb { width: 4rem; height: 4rem; border-radius: 10px; object-fit: cover; background: var(--blue-tint); display: grid; place-items: center; text-align: center; font-size: .8rem; line-height: 1.2; color: var(--slate); }
+.visit-meta strong { display: block; font-size: 1.15rem; }
+.visit-meta span { display: block; color: var(--slate); font-size: 1rem; }
+.field input[type="date"] { width: 100%; min-height: 3rem; padding: .6rem .8rem; border: 2px solid var(--blue-soft); border-radius: 12px; background: var(--card); color: var(--navy); font: inherit; font-size: 1.25rem; }
+.field textarea { width: 100%; min-height: 7rem; padding: .6rem .8rem; border: 2px solid var(--blue-soft); border-radius: 12px; background: var(--card); color: var(--navy); font: inherit; resize: vertical; }
+.field small.hint { display: block; margin: .35rem 0 0; font-size: .95rem; font-weight: 400; }
+.field span + small { margin-top: .35rem; }
+.form-photo { display: block; max-width: 100%; max-height: 18rem; border-radius: 12px; border: 1px solid var(--blue-soft); margin-bottom: .75rem; }
+.row.inline { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; margin-top: .25rem; }
+.row.inline .btn { width: auto; flex: 1 1 12rem; }
+.detail .label { color: var(--slate); margin: .9rem 0 0; font-size: 1rem; }
+.detail .val { margin: .1rem 0 0; font-size: 1.2rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.visit-photo { margin: 1.25rem 0 0; }
+.visit-photo img { display: block; max-width: 100%; border-radius: 12px; border: 1px solid var(--blue-soft); cursor: zoom-in; }
+.visit-photo.zoomed { overflow: auto; }
+.visit-photo.zoomed img { max-width: none; cursor: zoom-out; }

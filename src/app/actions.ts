@@ -1,14 +1,12 @@
 "use server";
-import { cnicHmac, encryptCnic, maskCnic, newMeditrailId } from "@/lib/crypto";
+import { cnicHmac, encryptCnic, maskCnic } from "@/lib/crypto";
+import { getStore } from "@/lib/identity-store";
 import { getOtpProvider } from "@/lib/otp";
 import { readToken, signToken, withMinDelay } from "@/lib/security";
+import { currentUserId, endSession, startSession } from "@/lib/session";
 import { cnicSchema, nameSchema, otpSchema, phoneSchema } from "@/lib/validation";
 
 type Fail = { ok: false; error: string };
-
-// Dev-only memory store. Story S1-3 replaces this with an insert into public.profiles.
-const g = globalThis as unknown as { __mt?: { cnic: Set<string>; phone: Set<string> } };
-const store = (g.__mt ??= { cnic: new Set(), phone: new Set() });
 
 export async function requestOtp(rawPhone: string): Promise<{ ok: true } | Fail> {
   return withMinDelay(400, async () => {
@@ -29,8 +27,9 @@ export async function verifyOtp(rawPhone: string, rawCode: string): Promise<{ ok
 }
 
 export async function createIdentity(input: { token: string; cnic: string; fullName: string }):
-  Promise<{ ok: true; meditrailId: string; cnicMask: string } | Fail> {
-  return withMinDelay(400, async () => {
+  Promise<{ ok: true; ilajkhanaId: string; cnicMask: string } | Fail> {
+  // 1.2 s floor: covers the database round trips, so a refused signup and a successful one take about the same time.
+  return withMinDelay(1200, async () => {
     const t = readToken(input.token);
     if (!t) return { ok: false, error: "invalid_otp" };
     const c = cnicSchema.safeParse(input.cnic);
@@ -38,11 +37,40 @@ export async function createIdentity(input: { token: string; cnic: string; fullN
     const n = nameSchema.safeParse(input.fullName);
     if (!n.success) return { ok: false, error: "invalid_name" };
 
-    const hmac = cnicHmac(c.data);
-    if (store.cnic.has(hmac) || store.phone.has(t.phone)) return { ok: false, error: "signup_failed" }; // generic on purpose
-    const record = { phone: t.phone, cnic_hmac: hmac, cnic_encrypted: encryptCnic(c.data), cnic_mask: maskCnic(c.data), full_name: n.data, meditrail_id: newMeditrailId() };
-    store.cnic.add(hmac);
-    store.phone.add(t.phone);
-    return { ok: true, meditrailId: record.meditrail_id, cnicMask: record.cnic_mask };
+    const store = getStore();
+    const r = await store.create({ phone: t.phone, cnicHmac: cnicHmac(c.data), cnicEncrypted: encryptCnic(c.data), cnicMask: maskCnic(c.data), fullName: n.data });
+    if (!r.ok) return { ok: false, error: "signup_failed" }; // generic on purpose
+    await store.audit(r.profile.id, "signup");
+    await startSession(r.profile.id);
+    return { ok: true, ilajkhanaId: r.profile.ilajkhanaId, cnicMask: r.profile.cnicMask };
   });
+}
+
+export async function loginWithCode(rawPhone: string, rawCode: string): Promise<{ ok: true } | Fail> {
+  return withMinDelay(600, async () => {
+    const p = phoneSchema.safeParse(rawPhone);
+    const c = otpSchema.safeParse(rawCode);
+    if (!p.success || !c.success || !(await getOtpProvider().check(p.data, c.data))) return { ok: false, error: "invalid_otp" };
+    const store = getStore();
+    const profile = await store.findByPhone(p.data);
+    if (!profile) return { ok: false, error: "login_failed" };
+    await store.audit(profile.id, "login");
+    await startSession(profile.id);
+    return { ok: true };
+  });
+}
+
+export async function logout(): Promise<{ ok: true }> {
+  await endSession();
+  return { ok: true };
+}
+
+export async function deleteAccount(): Promise<{ ok: true } | Fail> {
+  const uid = await currentUserId();
+  if (!uid) return { ok: false, error: "login_failed" };
+  const store = getStore();
+  await store.audit(uid, "account_deleted");
+  await store.remove(uid);
+  await endSession();
+  return { ok: true };
 }

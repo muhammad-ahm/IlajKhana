@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import Shell from "@/components/Shell";
 import { DEMO, DEMO_ENABLED } from "@/lib/demo";
+import { isDevTrial, TEST_OTP, TEST_PHONE } from "@/lib/dev-test";
+import { errorKey } from "@/lib/client-error";
 import { useI18n } from "@/lib/i18n";
 import { createIdentity, requestOtp, verifyOtp } from "../actions";
 
@@ -12,7 +14,7 @@ const ORDER: Step[] = ["phone", "otp", "cnic", "name", "consent"];
 export default function Signup() {
   const { t } = useI18n();
   const [step, setStep] = useState<Step>("phone");
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState(isDevTrial ? TEST_PHONE : "");
   const [otp, setOtp] = useState("");
   const [cnic, setCnic] = useState("");
   const [name, setName] = useState("");
@@ -38,7 +40,7 @@ export default function Signup() {
     return () => clearTimeout(id);
   }, [cooldown]);
 
-  const run = (fn: () => Promise<void>) => { setError(""); start(async () => { try { await fn(); } catch { setError("network"); } }); };
+  const run = (fn: () => Promise<void>) => { setError(""); start(async () => { try { await fn(); } catch (e) { setError(errorKey(e)); } }); };
   const fail = (e: string) => setError(e);
 
   const sendCode = () => run(async () => {
@@ -54,7 +56,7 @@ export default function Signup() {
   const create = () => run(async () => {
     const r = await createIdentity({ token, cnic, fullName: name });
     if (!r.ok) return fail(r.error);
-    setResult({ id: r.meditrailId, mask: r.cnicMask }); setStep("done");
+    setResult({ id: r.ilajkhanaId, mask: r.cnicMask }); setStep("done");
   });
 
   const idx = ORDER.indexOf(step);
@@ -74,7 +76,7 @@ export default function Signup() {
         </div>
         <p className="hint">{t("doneNote")}</p>
         {preview && <p className="fine">Demo preview only. This is not a real ID.</p>}
-        <Link href="/" className="btn">{t("next")}</Link>
+        <Link href="/visits" className="btn">{t("next")}</Link>
       </Shell>
     );
   }
@@ -88,14 +90,19 @@ export default function Signup() {
 
       {step === "phone" && (<>
         <h1>{t("phoneTitle")}</h1><p className="hint">{t("phoneHint")}</p>
+        {isDevTrial && <p className="hint">{t("devPhoneHint", { phone: TEST_PHONE, otp: TEST_OTP })}</p>}
         <label className="field"><span>{t("phoneLabel")}</span>
           <input type="tel" inputMode="tel" autoComplete="tel" placeholder="03XX-XXXXXXX" value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
         <Err />
-        <div className="row"><button className="btn" disabled={pending || !phone} onClick={sendCode}>{t("sendCode")}</button></div>
+        <div className="row">
+          <button className="btn" disabled={pending || !phone} onClick={sendCode}>{t("sendCode")}</button>
+          {isDevTrial && phone !== TEST_PHONE && <button className="link" type="button" onClick={() => setPhone(TEST_PHONE)}>{t("useTestPhone")}</button>}
+        </div>
       </>)}
 
       {step === "otp" && (<>
         <h1>{t("otpTitle")}</h1><p className="hint">{t("otpHint", { phone })}</p>
+        {isDevTrial && <p className="hint">{t("devOtpHint", { otp: TEST_OTP })}</p>}
         <label className="field"><span>{t("otpLabel")}</span>
           <input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))} /></label>
         <Err />

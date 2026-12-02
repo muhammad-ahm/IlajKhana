@@ -23,6 +23,10 @@ export default function Shell({ children, hero = false, wide = false }: { childr
         )}
         <main className={wide ? "card wide" : "card"}>{children}</main>
       </div>
+      <Link href="/" className="logo-badge" aria-label={t("brand")}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo.png" alt="" width={256} height={256} />
+      </Link>
     </div>
   );
 }

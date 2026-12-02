@@ -3,7 +3,7 @@ export const DEMO_ENABLED = process.env.NODE_ENV !== "production" || process.env
 
 // Fake data only. Never use a real phone number or CNIC for testing.
 export const DEMO = {
-  phone: "0300 1234567",
+  phone: "0300-1234567",
   code: "123456",
   cnic: "42101-1234567-1",
   name: "Test Patient",
