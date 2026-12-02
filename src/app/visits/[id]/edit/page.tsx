@@ -11,7 +11,8 @@ export default async function EditVisit({ params }: { params: Promise<{ id: stri
   if (!uid) redirect("/login");
   const { id } = await params;
   if (!idSchema.safeParse(id).success) notFound();
-  const visit = await getVisitStore().get(uid, id);
+  const store = getVisitStore();
+  const [visit, existingVisits] = await Promise.all([store.get(uid, id), store.list(uid)]);
   if (!visit) notFound();
-  return <VisitForm visit={visit} />;
+  return <VisitForm visit={visit} existingVisits={existingVisits} />;
 }

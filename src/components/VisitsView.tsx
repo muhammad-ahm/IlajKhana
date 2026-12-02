@@ -7,11 +7,26 @@ import AppShell from "./AppShell";
 export const formatDate = (iso: string, lang: "en" | "ur") =>
   new Date(`${iso}T00:00:00`).toLocaleDateString(lang === "ur" ? "ur-PK-u-nu-latn" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
 
-export default function VisitsView({ visits }: { visits: ClientVisit[] }) {
+export default function VisitsView({
+  visits,
+  activeProfile,
+}: {
+  visits: ClientVisit[];
+  activeProfile?: { name: string; isSelf: boolean };
+}) {
   const { t, lang } = useI18n();
+  const profileLabel = activeProfile
+    ? `${activeProfile.name}${activeProfile.isSelf ? ` ${t("you")}` : ""}`
+    : "";
+
   return (
     <AppShell active="visits">
-      <h1 className="card-title">{t("visitsTitle")}</h1>
+      <h1 className="title">{t("visitsTitle")}</h1>
+      {profileLabel && (
+        <p className="hint">
+          <Link href="/family">{t("viewing", { n: profileLabel })}</Link>
+        </p>
+      )}
       <div className="row"><Link href="/visits/new" className="btn">{t("addVisit")}</Link></div>
       {visits.length === 0 ? (
         <p className="hint empty">{t("visitsEmpty")}</p>
