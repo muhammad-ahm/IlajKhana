@@ -2,7 +2,9 @@ import "server-only";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getStore } from "./identity-store";
+import { withMinDelay } from "./security";
 import { adminClient, hasSupabase } from "./supabase";
+import { medicineEndDate, todayIso } from "./visit-helpers";
 import { getVisitStore, type ClientVisit } from "./visit-store";
 
 export type FamilyRelation = "me" | "mother" | "father" | "spouse" | "son" | "daughter" | "other";
@@ -11,6 +13,13 @@ export type EmergencyCard = { bloodGroup: string; allergies: string[]; currentMe
 export type ReminderKind = "med" | "test" | "report" | "visit";
 export type ReminderChannels = { wa: boolean; sms: boolean; email: boolean };
 export type ReminderItem = { id: string; title: string; when: string; kind: ReminderKind; enabled: boolean; visitId: string | null };
+export type VisitReminderSyncInput = {
+  visitDate: string;
+  doctor: string;
+  followUpDate: string | null;
+  medicines: string[];
+  tests: Array<{ name: string; plannedDate: string | null }>;
+};
 export type ShareStatus = "active" | "expired" | "revoked";
 export type SharePass = { id: string; visitIds: string[]; status: ShareStatus; expiresAt: string; createdAt: string };
 export type ShareLogEntry = { id: string; who: string | null; count: number; status: "viewed" | ShareStatus; at: string };
@@ -47,12 +56,34 @@ export interface RecordsStore {
   addReminder(userId: string, input: { title: string; when: string; kind: ReminderKind; visitId?: string | null }): Promise<ReminderItem | null>;
   toggleReminder(userId: string, id: string, enabled: boolean): Promise<boolean>;
   removeReminder(userId: string, id: string): Promise<boolean>;
+  syncVisitReminders(userId: string, visitId: string, visit: VisitReminderSyncInput): Promise<void>;
+  removeVisitReminders(userId: string, visitId: string): Promise<void>;
 
   listSharePasses(userId: string): Promise<SharePass[]>;
   listShareLog(userId: string): Promise<ShareLogEntry[]>;
   createSharePass(userId: string, visitIds: string[], duration: "h1" | "h24" | "d7"): Promise<SharePass | null>;
   revokeSharePass(userId: string, passId: string): Promise<boolean>;
   getDoctorView(passId: string): Promise<DoctorPassView | null>;
+}
+
+function buildAutoReminders(visit: VisitReminderSyncInput) {
+  const today = todayIso();
+  const rows: Array<{ title: string; when: string; kind: ReminderKind }> = [];
+  for (const t of visit.tests) {
+    if (t.plannedDate && t.plannedDate >= today) {
+      rows.push({ title: `Test: ${t.name}`, when: t.plannedDate, kind: "test" });
+    }
+  }
+  if (visit.followUpDate && visit.followUpDate >= today) {
+    rows.push({ title: `Follow-up: ${visit.doctor}`, when: visit.followUpDate, kind: "visit" });
+  }
+  for (const med of visit.medicines) {
+    const end = medicineEndDate(visit.visitDate, med);
+    if (end && end >= today) {
+      rows.push({ title: med, when: "08:00, 20:00", kind: "med" });
+    }
+  }
+  return rows;
 }
 
 function normalizePassStatus(status: string, expiresAt: string): ShareStatus {
@@ -171,6 +202,26 @@ export function supabaseRecordsStore(db: SupabaseClient): RecordsStore {
       const { error } = await db.from("reminders").delete().eq("id", id).eq("user_id", userId);
       return !error;
     },
+    async syncVisitReminders(userId, visitId, visit) {
+      await db.from("reminders").delete().eq("user_id", userId).eq("visit_id", visitId).eq("auto_generated", true);
+      const items = buildAutoReminders(visit);
+      if (!items.length) return;
+      await db.from("reminders").insert(
+        items.map((item) => ({
+          id: randomUUID(),
+          user_id: userId,
+          title: item.title,
+          when_text: item.when,
+          kind: item.kind,
+          enabled: true,
+          visit_id: visitId,
+          auto_generated: true,
+        })),
+      );
+    },
+    async removeVisitReminders(userId, visitId) {
+      await db.from("reminders").delete().eq("user_id", userId).eq("visit_id", visitId);
+    },
 
     async listSharePasses(userId) {
       const { data } = await db
@@ -207,27 +258,29 @@ export function supabaseRecordsStore(db: SupabaseClient): RecordsStore {
       return !error;
     },
     async getDoctorView(passId) {
-      const { data } = await db.from("share_passes").select("id, user_id, visit_ids, status, expires_at").eq("id", passId).maybeSingle();
-      const pass = data as { id: string; user_id: string; visit_ids: string[]; status: string; expires_at: string } | null;
-      if (!pass || normalizePassStatus(pass.status, pass.expires_at) !== "active") return null;
+      return withMinDelay(150, async () => {
+        const { data } = await db.from("share_passes").select("id, user_id, visit_ids, status, expires_at").eq("id", passId).maybeSingle();
+        const pass = data as { id: string; user_id: string; visit_ids: string[]; status: string; expires_at: string } | null;
+        if (!pass || normalizePassStatus(pass.status, pass.expires_at) !== "active") return null;
 
-      await db.from("share_access_log").insert({
-        id: randomUUID(), user_id: pass.user_id, pass_id: pass.id, who: "Doctor scan (QR)", record_count: pass.visit_ids.length, status: "viewed",
+        await db.from("share_access_log").insert({
+          id: randomUUID(), user_id: pass.user_id, pass_id: pass.id, who: "Doctor scan (QR)", record_count: pass.visit_ids.length, status: "viewed",
+        });
+
+        const [profile, emergency, visits] = await Promise.all([
+          getStore().findById(pass.user_id),
+          this.getEmergencyCard(pass.user_id),
+          Promise.all(pass.visit_ids.map((vid) => getVisitStore().get(pass.user_id, vid))),
+        ]);
+        const validVisits = visits.filter((v): v is ClientVisit => Boolean(v)).sort((a, b) => b.visitDate.localeCompare(a.visitDate));
+        return {
+          patientName: profile?.fullName ?? "Patient",
+          expiresAt: pass.expires_at,
+          emergency,
+          visits: validVisits,
+          activeMedicines: validVisits.flatMap((v) => v.medicines),
+        };
       });
-
-      const [profile, emergency, visits] = await Promise.all([
-        getStore().findById(pass.user_id),
-        this.getEmergencyCard(pass.user_id),
-        Promise.all(pass.visit_ids.map((vid) => getVisitStore().get(pass.user_id, vid))),
-      ]);
-      const validVisits = visits.filter((v): v is ClientVisit => Boolean(v)).sort((a, b) => b.visitDate.localeCompare(a.visitDate));
-      return {
-        patientName: profile?.fullName ?? "Patient",
-        expiresAt: pass.expires_at,
-        emergency,
-        visits: validVisits,
-        activeMedicines: validVisits.flatMap((v) => v.medicines),
-      };
     },
   };
 }
@@ -237,7 +290,7 @@ export function memoryRecordsStore(): RecordsStore {
   const profilesByUser = new Map<string, FamilyProfile[]>();
   const emergencyByUser = new Map<string, EmergencyCard>();
   const channelsByUser = new Map<string, ReminderChannels>();
-  const remindersByUser = new Map<string, ReminderItem[]>();
+  const remindersByUser = new Map<string, Array<ReminderItem & { autoGenerated?: boolean }>>();
   const passesById = new Map<string, SharePass & { userId: string }>();
   const logsByUser = new Map<string, ShareLogEntry[]>();
 
@@ -299,14 +352,23 @@ export function memoryRecordsStore(): RecordsStore {
       return true;
     },
     async listReminders(userId) {
-      return [...(remindersByUser.get(userId) ?? [])];
+      return (remindersByUser.get(userId) ?? []).map(({ autoGenerated: _auto, ...rest }) => rest);
     },
     async addReminder(userId, input) {
-      const item: ReminderItem = { id: randomUUID(), title: input.title, when: input.when, kind: input.kind, enabled: true, visitId: input.visitId ?? null };
+      const item: ReminderItem & { autoGenerated?: boolean } = {
+        id: randomUUID(),
+        title: input.title,
+        when: input.when,
+        kind: input.kind,
+        enabled: true,
+        visitId: input.visitId ?? null,
+        autoGenerated: false,
+      };
       const list = remindersByUser.get(userId) ?? [];
       list.unshift(item);
       remindersByUser.set(userId, list);
-      return { ...item };
+      const { autoGenerated: _auto, ...out } = item;
+      return out;
     },
     async toggleReminder(userId, id, enabled) {
       const list = remindersByUser.get(userId);
@@ -322,6 +384,23 @@ export function memoryRecordsStore(): RecordsStore {
       if (next.length === list.length) return false;
       remindersByUser.set(userId, next);
       return true;
+    },
+    async syncVisitReminders(userId, visitId, visit) {
+      const existing = (remindersByUser.get(userId) ?? []).filter((r) => !(r.visitId === visitId && r.autoGenerated));
+      const generated = buildAutoReminders(visit).map((item) => ({
+        id: randomUUID(),
+        title: item.title,
+        when: item.when,
+        kind: item.kind,
+        enabled: true,
+        visitId,
+        autoGenerated: true,
+      }));
+      remindersByUser.set(userId, [...generated, ...existing]);
+    },
+    async removeVisitReminders(userId, visitId) {
+      const list = remindersByUser.get(userId);
+      if (list) remindersByUser.set(userId, list.filter((r) => r.visitId !== visitId));
     },
 
     async listSharePasses(userId) {

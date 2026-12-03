@@ -253,6 +253,7 @@ export const en = {
   e_signup_failed: "We could not complete sign-up with these details. Contact support for help.",
   e_network: "Connection problem. Check your internet and try again.",
   e_server: "Something went wrong on our side. Please try again in a moment.",
+  e_rate_limited: "Too many attempts. Please wait a few minutes and try again.",
 };
 
 export const ur: Record<keyof typeof en, string> = {
@@ -509,4 +510,5 @@ export const ur: Record<keyof typeof en, string> = {
   e_signup_failed: "ان تفصیلات کے ساتھ سائن اپ مکمل نہیں ہو سکا۔ مدد کے لیے رابطہ کریں۔",
   e_network: "کنکشن میں مسئلہ ہے۔ انٹرنیٹ چیک کر کے دوبارہ کوشش کریں۔",
   e_server: "ہماری طرف سے کوئی مسئلہ ہو گیا۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔",
+  e_rate_limited: "بہت زیادہ کوششیں ہو گئیں۔ براہِ کرم چند منٹ بعد دوبارہ کوشش کریں۔",
 };

@@ -28,18 +28,20 @@ export default function ShareView({
   visits,
   passes,
   accessLog,
+  initialNow,
   activeProfile,
 }: {
   visits: ClientVisit[];
   passes: SharePass[];
   accessLog: ShareLogEntry[];
+  initialNow: number;
   activeProfile?: { name: string; isSelf: boolean };
 }) {
   const { t, lang } = useI18n();
   const router = useRouter();
   const [selected, setSelected] = useState<string[]>(() => visits.slice(0, 2).map((v) => v.id));
   const [duration, setDuration] = useState<"h1" | "h24" | "d7">("h1");
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(initialNow);
   const [origin, setOrigin] = useState("https://ilajkhana.pk");
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");

@@ -8,5 +8,5 @@ export default async function DoctorPage({ searchParams }: { searchParams: Promi
   const { pass } = await searchParams;
   const parsed = pass ? passTokenSchema.safeParse(pass) : null;
   const data = parsed?.success ? await getRecordsStore().getDoctorView(parsed.data) : null;
-  return <DoctorView data={data} />;
+  return <DoctorView data={data} initialNow={Date.now()} />;
 }

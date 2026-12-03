@@ -22,6 +22,7 @@ export default async function SharePage() {
       visits={visits}
       passes={passes}
       accessLog={accessLog}
+      initialNow={Date.now()}
       activeProfile={active ? { name: active.name, isSelf: active.relation === "me" } : undefined}
     />
   );

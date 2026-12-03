@@ -16,9 +16,9 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export default function DoctorView({ data }: { data: DoctorPassView | null }) {
+export default function DoctorView({ data, initialNow }: { data: DoctorPassView | null; initialNow: number }) {
   const { t, lang } = useI18n();
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(initialNow);
   const [zoomed, setZoomed] = useState<Record<string, boolean>>({});
   const today = todayIso();
 

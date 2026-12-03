@@ -22,6 +22,9 @@ export async function resolve(specifier, context, nextResolve) {
   if (specifier === "server-only") {
     return { shortCircuit: true, url: "data:text/javascript,export default {};" };
   }
+  if (specifier === "next/headers") {
+    return nextResolve("next/headers.js", context);
+  }
   if (specifier.startsWith("@/")) {
     const url = resolveTs(path.join(root, "src", specifier.slice(2)));
     if (url) return { shortCircuit: true, url };

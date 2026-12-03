@@ -9,11 +9,28 @@ export type Profile = { id: string; ilajkhanaId: string; phone: string; cnicMask
 
 export interface IdentityStore {
   /** ok:false covers every refusal (duplicate phone, duplicate CNIC, database error) so callers can stay generic. */
-  create(i: NewIdentity): Promise<{ ok: true; profile: Profile } | { ok: false }>;
+  create(i: NewIdentity, ipHash?: string | null): Promise<{ ok: true; profile: Profile } | { ok: false }>;
   findByPhone(phone: string): Promise<Profile | null>;
   findById(id: string): Promise<Profile | null>;
   remove(id: string): Promise<void>;
-  audit(userId: string | null, event: string): Promise<void>;
+  audit(userId: string | null, event: string, ipHash?: string | null): Promise<void>;
+}
+
+async function clearUserBucketFolder(db: SupabaseClient, bucket: string, userId: string) {
+  try {
+    const queue = [userId];
+    const files: string[] = [];
+    while (queue.length) {
+      const prefix = queue.shift()!;
+      const { data } = await db.storage.from(bucket).list(prefix, { limit: 1000 });
+      for (const item of data ?? []) {
+        const fullPath = `${prefix}/${item.name}`;
+        if (item.id) files.push(fullPath);
+        else queue.push(fullPath);
+      }
+    }
+    if (files.length) await db.storage.from(bucket).remove(files);
+  } catch {}
 }
 
 // ---------- Supabase (production and staging) ----------
@@ -26,14 +43,25 @@ export function supabaseStore(db: SupabaseClient): IdentityStore {
     const { data } = await db.from("profiles").select(COLS).eq(col, val).maybeSingle();
     return data ? toProfile(data) : null;
   };
+  const audit = async (userId: string | null, event: string, ipHash?: string | null) => {
+    try {
+      await db.from("audit_log").insert({ user_id: userId, event, ...(ipHash ? { ip_hash: ipHash } : {}) });
+    } catch {}
+  };
+
   return {
-    async create(i) {
+    async create(i, ipHash) {
       // Cheap pre-check so a refused signup does not create and delete an auth user.
       const [byPhone, byCnic] = await Promise.all([
         db.from("profiles").select("id").eq("phone", i.phone).limit(1),
         db.from("profiles").select("id").eq("cnic_hmac", i.cnicHmac).limit(1),
       ]);
-      if (byPhone.error || byCnic.error || byPhone.data?.length || byCnic.data?.length) return { ok: false };
+      if (byPhone.error || byCnic.error) return { ok: false };
+      if (byCnic.data?.length) {
+        await audit(null, "cnic_duplicate", ipHash);
+        return { ok: false };
+      }
+      if (byPhone.data?.length) return { ok: false };
 
       const { data: created, error } = await db.auth.admin.createUser({ phone: i.phone, phone_confirm: true });
       if (error || !created.user) return { ok: false };
@@ -46,7 +74,10 @@ export function supabaseStore(db: SupabaseClient): IdentityStore {
           cnic_encrypted: i.cnicEncrypted, cnic_mask: i.cnicMask, full_name: i.fullName,
         });
         if (!e) return { ok: true, profile: { id: userId, ilajkhanaId, phone: i.phone, cnicMask: i.cnicMask, fullName: i.fullName } };
-        // Only an ID clash is worth retrying. Anything else (a duplicate that raced past the pre-check) stops here.
+        if (e.code === "23505" && e.message.includes("cnic_hmac")) {
+          await audit(null, "cnic_duplicate", ipHash);
+        }
+        // Only an ID clash is worth retrying. Anything else stops here.
         if (!(e.code === "23505" && e.message.includes("ilajkhana_id"))) break;
       }
       await db.auth.admin.deleteUser(userId); // roll back, so no login exists without a profile
@@ -54,17 +85,30 @@ export function supabaseStore(db: SupabaseClient): IdentityStore {
     },
     findByPhone: (phone) => one("phone", phone),
     findById: (id) => one("id", id),
-    async remove(id) { await db.auth.admin.deleteUser(id); }, // profile row goes with it (on delete cascade)
-    async audit(userId, event) { try { await db.from("audit_log").insert({ user_id: userId, event }); } catch {} },
+    async remove(id) {
+      await Promise.all([
+        clearUserBucketFolder(db, "prescriptions", id),
+        clearUserBucketFolder(db, "reports", id),
+      ]);
+      await db.auth.admin.deleteUser(id); // profile, visits, tests, medicines, sessions cascade delete
+    },
+    audit,
   };
 }
 
 // ---------- In-memory (local development only, resets on restart) ----------
 export function memoryStore(): IdentityStore {
   const rows = new Map<string, Profile & { cnicHmac: string }>();
+  const audits: Array<{ userId: string | null; event: string; ipHash: string | null; at: number }> = [];
   return {
-    async create(i) {
-      for (const r of rows.values()) if (r.phone === i.phone || r.cnicHmac === i.cnicHmac) return { ok: false };
+    async create(i, ipHash) {
+      for (const r of rows.values()) {
+        if (r.cnicHmac === i.cnicHmac) {
+          audits.push({ userId: null, event: "cnic_duplicate", ipHash: ipHash ?? null, at: Date.now() });
+          return { ok: false };
+        }
+        if (r.phone === i.phone) return { ok: false };
+      }
       const profile: Profile = { id: randomUUID(), ilajkhanaId: newIlajkhanaId(), phone: i.phone, cnicMask: i.cnicMask, fullName: i.fullName };
       rows.set(profile.id, { ...profile, cnicHmac: i.cnicHmac });
       return { ok: true, profile };
@@ -72,7 +116,7 @@ export function memoryStore(): IdentityStore {
     async findByPhone(phone) { return [...rows.values()].find((r) => r.phone === phone) ?? null; },
     async findById(id) { return rows.get(id) ?? null; },
     async remove(id) { rows.delete(id); },
-    async audit() {},
+    async audit(userId, event, ipHash) { audits.push({ userId, event, ipHash: ipHash ?? null, at: Date.now() }); },
   };
 }
 

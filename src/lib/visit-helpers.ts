@@ -1,8 +1,8 @@
 /** Pure client- and server-safe helpers for visit dates and active medicines. */
 
+/** Current date in Pakistan Standard Time (UTC+5, no DST), deterministic across SSR and client. */
 export function todayIso(): string {
-  const d = new Date();
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  return new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
 export function currentTimeHHMM(): string {
@@ -17,11 +17,12 @@ export function medicineDays(label: string): number {
 
 export function medicineEndDate(visitDate: string, label: string): string | null {
   const days = medicineDays(label);
-  if (!days || !/^\d{4}-\d{2}-\d{2}$/.test(visitDate)) return null;
-  const end = new Date(`${visitDate}T00:00:00`);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(visitDate);
+  if (!days || !match) return null;
+  const [, y, m, d] = match;
+  const end = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d) + days));
   if (Number.isNaN(end.getTime())) return null;
-  end.setDate(end.getDate() + days);
-  return new Date(end.getTime() - end.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  return end.toISOString().slice(0, 10);
 }
 
 export function medicineShortName(label: string): string {

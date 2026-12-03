@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { createReminder, deleteReminderItem, toggleReminderChannel, toggleReminderItem } from "@/app/records-actions";
 import { errorKey } from "@/lib/client-error";
 import { useI18n } from "@/lib/i18n";
@@ -30,6 +30,14 @@ export default function RemindersView({
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
   const [pending, start] = useTransition();
+
+  // Keep client state aligned when Server Component props refresh after mutations.
+  useEffect(() => {
+    setChannels(initialChannels);
+  }, [initialChannels]);
+  useEffect(() => {
+    setReminders(initialReminders);
+  }, [initialReminders]);
 
   const showToast = (msg: string) => {
     setToast(msg);
